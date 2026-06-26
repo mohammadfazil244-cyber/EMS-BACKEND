@@ -75,7 +75,7 @@ public class SecurityConfig {
             String token = jwtUtil.generateToken(email);
 
             // 🔥 4. redirect
-            response.sendRedirect("http://localhost:5173/oauth?token=" + token);
+            response.sendRedirect("https://ems-e7lu.vercel.app/oauth?token=" + token);
         };
     }
 
@@ -111,7 +111,7 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
 
         config.setAllowedOrigins(List.of("http://localhost:5173"
-                , "http://192.168.1.2:5173"));
+                , "http://192.168.1.2:5173" , "https://ems-e7lu.vercel.app/"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
