@@ -14,7 +14,7 @@ public class CorsConfig {
                 public void addCorsMappings(CorsRegistry registry) {
                     registry.addMapping("/**")
                             .allowedOrigins("http://localhost:5173"
-                            ,    "http://192.168.1.2:5173")
+                            ,    "http://192.168.1.2:5173" , "https://ems-six-livid.vercel.app/")
                             .allowedMethods("GET", "POST", "PUT", "DELETE")
                             .allowedHeaders("*");
                 }
