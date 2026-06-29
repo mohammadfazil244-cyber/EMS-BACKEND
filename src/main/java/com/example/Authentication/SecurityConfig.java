@@ -7,14 +7,15 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
-
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.oauth2.core.user.OAuth2User;
+
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -37,53 +38,49 @@ public class SecurityConfig {
     @Autowired
     private AuthRepository authRepository;
 
+    // ---------------- PASSWORD ENCODER ----------------
     @Bean
-    public PasswordEncoder passwordEncoder(){
+    public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
+
+    // ---------------- OAUTH SUCCESS HANDLER ----------------
     @Bean
-    public AuthenticationSuccessHandler oAuthSuccessHandler() {
+    public org.springframework.security.web.authentication.AuthenticationSuccessHandler oAuthSuccessHandler() {
         return (request, response, authentication) -> {
 
-            // ✅ Get full OAuth user
-            var oauthUser = (org.springframework.security.oauth2.core.user.OAuth2User) authentication.getPrincipal();
-
-            // ✅ Extract REAL email
+            OAuth2User oauthUser = (OAuth2User) authentication.getPrincipal();
             String email = oauthUser.getAttribute("email");
 
-            // 🔍 Debug (optional - remove later)
             System.out.println("Google Email: " + email);
 
-            // 🔥 1. check user exists
             Optional<Auth> existingUser = authRepository.findByEmail(email);
 
             if (existingUser.isEmpty()) {
-                // 🔥 2. create new user
                 Auth newUser = new Auth();
                 newUser.setEmail(email);
                 newUser.setPassword("GOOGLE_USER");
-                newUser.setEmployeeid(generateEmpid.getid());// or null later
+                newUser.setEmployeeid(generateEmpid.getid());
 
                 authRepository.save(newUser);
 
                 System.out.println("New Google user saved");
-            } else {
-                System.out.println("User already exists");
             }
 
-            // 🔥 3. generate JWT
             String token = jwtUtil.generateToken(email);
 
-            // 🔥 4. redirect
-            response.sendRedirect("https://ems-e7lu.vercel.app/oauth?token=" + token);
+            response.sendRedirect("https://ems-t5rj.vercel.app/oauth?token=" + token);
         };
     }
 
+    // ---------------- SECURITY FILTER CHAIN ----------------
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
-                .cors(cors -> {})
+
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/Auth/login",
@@ -93,26 +90,38 @@ public class SecurityConfig {
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
+
                 .oauth2Login(oauth -> oauth
                         .successHandler(oAuthSuccessHandler())
                 )
+
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, authException) -> {
                             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized");
                         })
                 )
+
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
+    // ---------------- CORS CONFIG (IMPORTANT FIX) ----------------
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
+
         CorsConfiguration config = new CorsConfiguration();
 
-        config.setAllowedOrigins(List.of("http://localhost:5173"
-                , "http://192.168.1.2:5173" ,   "https://*.vercel.app"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedOriginPatterns(List.of(
+                "http://localhost:5173",
+                "http://192.168.1.2:5173",
+                "https://*.vercel.app"
+        ));
+
+        config.setAllowedMethods(List.of(
+                "GET", "POST", "PUT", "DELETE", "OPTIONS"
+        ));
+
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
 
@@ -122,4 +131,3 @@ public class SecurityConfig {
         return source;
     }
 }
-
